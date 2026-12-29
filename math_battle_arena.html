@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ศึกประลองคณิต — Math Battle Arena</title>
+<style>
+  :root {
+    --bg-grad: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 45%, #f8fafc 100%);
+    --glass: rgba(255, 255, 255, 0.72);
+    --glass-strong: rgba(255, 255, 255, 0.88);
+    --glass-border: rgba(255, 255, 255, 0.85);
+    --shadow-glass: 0 12px 32px rgba(14, 116, 144, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+    --p1: #0284c7;
+    --p1-light: #e0f2fe;
+    --p1-dark: #0369a1;
+    --p2: #ea580c;
+    --p2-light: #ffedd5;
+    --p2-dark: #c2410c;
+    --ink: #0f172a;
+    --muted: #475569;
+    --radius: 20px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Segoe UI', 'Noto Sans Thai', Tahoma, sans-serif;
+    color: var(--ink);
+    background: var(--bg-grad);
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* Ambient Liquid Glass Bubbles */
+  .bg-orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(55px);
+    opacity: 0.45;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .orb-1 { width: 320px; height: 320px; background: #7dd3fc; top: -80px; left: -60px; }
+  .orb-2 { width: 280px; height: 280px; background: #bae6fd; bottom: -60px; right: -40px; }
+  .orb-3 { width: 220px; height: 220px; background: #fed7aa; top: 40%; right: 12%; opacity: 0.25; }
+
+  /* Floating Top Bar */
+  .top-bar {
+    position: fixed;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .top-bar > * { pointer-events: auto; }
+
+  .pill-btn {
+    background: var(--glass-strong);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--glass-border);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: transform 0.12s, background 0.15s;
+  }
+  .pill-btn:active { transform: scale(0.95); }
+  .pill-btn.off { opacity: 0.52; text-decoration: line-through; }
+
+  .audio-group { display: flex; gap: 6px; }
+
+  /* Screens */
+  .screen {
+    position: relative;
+    z-index: 1;
+    display: none;
+    width: 100%;
+    height: 100dvh;
+    padding: 54px 14px 14px;
+    overflow-y: auto;
+    align-items: center;
+    justify-content: center;
+  }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* Glass Card */
+  .glass-card {
+    background: var(--glass);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1.5px solid var(--glass-border);
+    box-shadow: var(--shadow-glass);
+    border-radius: 26px;
+    padding: 22px;
+    width: 100%;
+    max-width: 960px;
+  }
+
+  /* ================= PAGE 1: DEVICE SELECTION ================= */
+  .p1-wrap {
+    max-width: 780px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+  .game-logo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .logo-badge {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--p1-dark);
+    background: rgba(14, 165, 233, 0.14);
+    border: 1px solid rgba(14, 165, 233, 0.3);
+    padding: 4px 14px;
+    border-radius: 999px;
+  }
+  .game-title {
+    font-size: clamp(28px, 5vw, 44px);
+    font-weight: 900;
+    background: linear-gradient(135deg, #0369a1, #0ea5e9 55%, #ea580c);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    line-height: 1.15;
+  }
+  .game-sub { font-size: 14px; color: var(--muted); font-weight: 600; }
+
+  .device-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    width: 100%;
+    margin-top: 4px;
+  }
+  @media (max-width: 600px) {
+    .device-grid { grid-template-columns: 1fr; gap: 10px; }
+  }
+  .device-card {
+    background: rgba(255,255,255,0.84);
+    border: 2px solid rgba(14, 165, 233, 0.22);
+    border-radius: 22px;
+    padding: 22px 14px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 8px 20px rgba(14, 116, 144, 0.08);
+    transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+  }
+  .device-card:hover {
+    transform: translateY(-4px);
+    border-color: #0ea5e9;
+    box-shadow: 0 14px 28px rgba(14, 165, 233, 0.2);
+  }
+  .device-card.selected {
+    border-color: #0284c7;
+    background: linear-gradient(180deg, #ffffff, #e0f2fe);
+  }
+  .device-icon { font-size: 40px; }
+  .device-name { font-size: 18px; font-weight: 800; color: var(--ink); }
+  .device-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  .credit-badge {
+    margin-top: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.8);
+    border: 1px solid rgba(14, 165, 233, 0.28);
+    box-shadow: 0 6px 18px rgba(14, 116, 144, 0.1);
+    font-size: 13px;
+    font-weight: 700;
+    color: #0369a1;
+  }
+
+  /* ================= PAGE 2: SETTINGS & HEROES ================= */
+  #screen-setup { justify-content: flex-start; padding-top: 56px; padding-bottom: 24px; }
+  .setup-card { max-width: 1020px; display: flex; flex-direction: column; gap: 14px; }
+  .setup-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .setup-title { font-size: 20px; font-weight: 900; color: var(--p1-dark); }
+  .page-tag {
+    font-size: 12px; font-weight: 800;
+    background: #e0f2fe; color: #0369a1;
+    padding: 4px 10px; border-radius: 999px;
+  }
+
+  .settings-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  @media (max-width: 720px) { .settings-row { grid-template-columns: 1fr; } }
+
+  .set-box {
+    background: rgba(255,255,255,0.75);
+    border: 1px solid rgba(14,165,233,0.18);
+    border-radius: 16px;
+    padding: 10px 12px;
+  }
+  .set-label { font-size: 12px; font-weight: 800; color: var(--muted); margin-bottom: 6px; display: block; }
+  .seg-group { display: flex; flex-wrap: wrap; gap: 5px; }
+  .seg-btn {
+    flex: 1;
+    min-width: 38px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .seg-btn.active {
+    background: linear-gradient(135deg, #0284c7, #0ea5e9);
+    color: #fff;
+    border-color: #0284c7;
+    box-shadow: 0 3px 10px rgba(2,132,199,0.28);
+  }
+
+  /* Hero Picker */
+  .picker-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .team-tabs { display: flex; gap: 8px; }
+  .team-tab {
+    padding: 7px 14px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    background: rgba(255,255,255,0.8);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .team-tab.p1.active { background: #e0f2fe; border-color: var(--p1); color: var(--p1-dark); box-shadow: 0 4px 12px rgba(2,132,199,0.2); }
+  .team-tab.p2.active { background: #ffedd5; border-color: var(--p2); color: var(--p2-dark); box-shadow: 0 4px 12px rgba(234,88,12,0.2); }
+  .ult-hint {
+    font-size: 12px; font-weight: 800;
+    color: #9333ea; background: #f3e8ff;
+    border: 1px solid #d8b4fe;
+    padding: 5px 12px; border-radius: 999px;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+  }
+  body[data-device="mobile"] .hero-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  @media (max-width: 560px) {
+    .hero-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .hero-card {
+    background: #ffffff;
+    border: 2.5px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    color: var(--ink);
+    position: relative;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s;
+  }
+  .hero-card:hover { transform: translateY(-2px); }
+  .hero-card.pick-p1 { border-color: #38bdf8; box-shadow: 0 0 0 2px #0284c7, 0 6px 16px rgba(56,189,248,0.35); }
+  .hero-card.pick-p2 { border-color: #fb923c; box-shadow: 0 0 0 2px #ea580c, 0 6px 16px rgba(251,146,60,0.35); }
+  .hero-card.pick-both { border-color: #facc15; box-shadow: 0 0 0 2px #facc15, 0 6px 18px rgba(250,204,21,0.45); }
+  .hero-badge-row { position: absolute; top: 4px; left: 6px; right: 6px; display: flex; justify-content: space-between; pointer-events: none; z-index: 2; }
+  .pick-tag { font-size: 10px; font-weight: 900; padding: 1px 7px; border-radius: 999px; color: #fff; }
+  .pick-tag.p1 { background: #0284c7; }
+  .pick-tag.p2 { background: #ea580c; }
+  .hero-sprite-sm {
+    width: 68px; height: 68px;
+    border-radius: 14px;
+    padding: 6px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.45);
+  }
+  .hero-sprite-sm svg { width: 100%; height: 100%; shape-rendering: crispEdges; }
+  .hero-name { font-size: 12px; font-weight: 900; text-align: center; line-height: 1.2; color: #0f172a; }
+  .hero-ult { font-size: 10px; font-weight: 700; text-align: center; line-height: 1.2; }
+
+  .setup-actions {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 4px;
+  }
+  .btn-primary {
+    flex: 1;
+    background: linear-gradient(135deg, #0284c7, #2563eb 55%, #4f46e5);
+    color: #fff;
+    border: none;
+    border-radius: 16px;
+    padding: 13px 20px;
+    font-size: 17px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.3);
+    transition: transform 0.12s;
+  }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-secondary {
+    background: rgba(255,255,255,0.92);
+    color: var(--ink);
+    border: 1.5px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  /* ================= PAGE 3: BATTLE ARENA ================= */
+  #screen-battle {
+    padding: 48px 8px 8px;
+    overflow: hidden;
+  }
+  .battle-layout {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    gap: 8px;
+    align-items: stretch;
+  }
+  body[data-device="tablet"] .battle-layout,
+  body[data-device="desktop"] .battle-layout {
+    grid-template-columns: 1fr minmax(260px, 34%) 1fr;
+  }
+  body[data-device="mobile"] .battle-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr minmax(145px, 28%) 1fr;
+  }
+  body[data-device="mobile"] .p2-panel { order: 1; }
+  body[data-device="mobile"] .center-stage { order: 2; }
+  body[data-device="mobile"] .p1-panel { order: 3; }
+
+  .player-panel {
+    background: var(--glass-strong);
+    border: 2px solid rgba(255,255,255,0.9);
+    border-radius: 20px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: var(--shadow-glass);
+    position: relative;
+    overflow: hidden;
+  }
+  .p1-panel { border-color: rgba(14, 165, 233, 0.45); }
+  .p2-panel { border-color: rgba(234, 88, 12, 0.45); }
+  .p2-panel.flipped { transform: rotate(180deg); }
+
+  .panel-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 800;
+  }
+  .p-tag {
+    padding: 2px 8px;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .p1-tag { background: var(--p1); }
+  .p2-tag { background: var(--p2); }
+  .mini-tool-row { display: flex; gap: 4px; align-items: center; }
+  .mini-btn {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .mini-btn.active { background: #e0f2fe; border-color: #0284c7; color: #0369a1; }
+
+  .flip-only-mobile { display: none; }
+  body[data-device="mobile"] .flip-only-mobile { display: inline-flex; }
+
+  .question-box {
+    background: #ffffff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 8px 10px;
+    text-align: center;
+    font-size: clamp(18px, 3vw, 26px);
+    font-weight: 900;
+    color: var(--ink);
+    letter-spacing: 0.5px;
+    box-shadow: inset 0 2px 4px rgba(15,23,42,0.03);
+  }
+  .answers-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    flex: 1;
+    min-height: 82px;
+  }
+  .ans-btn {
+    border: 2px solid #cbd5e1;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ffffff, #f1f5f9);
+    color: var(--ink);
+    font-size: clamp(16px, 2.5vw, 22px);
+    font-weight: 900;
+    cursor: pointer;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    transition: transform 0.08s, background 0.12s;
+  }
+  .ans-btn:active { transform: scale(0.95); }
+  .ans-btn.correct { background: #dcfce7; border-color: #16a34a; color: #166534; }
+  .ans-btn.wrong { background: #fee2e2; border-color: #dc2626; color: #991b1b; }
+  .keycap {
+    display: none;
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(15,23,42,0.08);
+    color: #334155;
+  }
+  body[data-device="desktop"] .keycap { display: inline-block; }
+
+  .scratch-wrap {
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    background: #fff;
+    border: 1.5px dashed #94a3b8;
+    border-radius: 12px;
+    padding: 4px;
+    height: 110px;
+    position: relative;
+  }
+  .scratch-wrap.open { display: flex; }
+  .scratch-canvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 8px;
+    background: #f8fafc;
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  /* Center Battle Stage */
+  .center-stage {
+    border-radius: 22px;
+    background: radial-gradient(circle at 50% 25%, #1e1b4b 0%, #0f172a 65%, #020617 100%);
+    border: 2px solid rgba(148, 163, 184, 0.35);
+    box-shadow: 0 12px 30px rgba(2, 6, 23, 0.35);
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+    color: #fff;
+  }
+  .stage-stars {
+    position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+      radial-gradient(1.5px 1.5px at 80px 70px, #bae6fd, transparent),
+      radial-gradient(2px 2px at 140px 25px, #fde68a, transparent),
+      radial-gradient(1.5px 1.5px at 220px 90px, #fff, transparent),
+      radial-gradient(2px 2px at 60px 140px, #e0e7ff, transparent),
+      radial-gradient(1.5px 1.5px at 180px 170px, #fff, transparent);
+    background-size: 260px 200px;
+    opacity: 0.7;
+  }
+  .stage-hud {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .timer-pill {
+    align-self: center;
+    background: rgba(15, 23, 42, 0.75);
+    border: 1.5px solid rgba(125, 211, 252, 0.45);
+    border-radius: 999px;
+    padding: 2px 14px;
+    font-size: 16px;
+    font-weight: 900;
+    color: #38bdf8;
+    letter-spacing: 1px;
+  }
+  .timer-pill.urgent { color: #f87171; border-color: #f87171; animation: pulseUrgent 0.6s infinite alternate; }
+  @keyframes pulseUrgent { from { transform: scale(1); } to { transform: scale(1.08); } }
+
+  .hp-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .hp-box { display: flex; flex-direction: column; gap: 2px; }
+  .hp-label { font-size: 10px; font-weight: 800; display: flex; justify-content: space-between; color: #e2e8f0; }
+  .hp-track { height: 10px; background: rgba(255,255,255,0.16); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+  .hp-fill { height: 100%; width: 100%; transition: width 0.25s ease; }
+  .hp-p1 { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .hp-p2 { background: linear-gradient(90deg, #ea580c, #fb923c); }
+  .ult-charge { font-size: 10px; font-weight: 800; color: #fde047; }
+
+  .arena-fighters {
+    position: relative; z-index: 2;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 4px 0;
+  }
+  .fighter {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform 0.2s;
+  }
+  .fighter-sprite {
+    width: clamp(64px, 11vw, 118px);
+    height: clamp(64px, 11vw, 118px);
+    filter: drop-shadow(0 8px 12px rgba(0,0,0,0.45));
+  }
+  body[data-device="mobile"] .fighter-sprite { width: 64px; height: 64px; }
+  .fighter-sprite svg { width: 100%; height: 100%; shape-rendering: crispEdges; }
+  .fighter-sprite.flip-x svg { transform: scaleX(-1); }
+  .fighter-name { font-size: 11px; font-weight: 800; color: #f8fafc; text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
+
+  .fighter.attack-r { transform: translateX(28px) scale(1.1); }
+  .fighter.attack-l { transform: translateX(-28px) scale(1.1); }
+  .fighter.hurt { filter: brightness(2.2) saturate(0.2); transform: scale(0.92); }
+
+  .vs-badge {
+    font-size: 18px; font-weight: 900; color: #facc15;
+    text-shadow: 0 0 12px rgba(250,204,21,0.7);
+  }
+  .shield-dot { font-size: 10px; color: #67e8f9; font-weight: 800; }
+
+  .dmg-pop {
+    position: absolute;
+    z-index: 20;
+    font-size: 20px;
+    font-weight: 900;
+    color: #fef08a;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+    pointer-events: none;
+    animation: floatUp 0.9s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translateY(0) scale(1.1); }
+    100% { opacity: 0; transform: translateY(-48px) scale(1.3); }
+  }
+
+  .shake { animation: screenShake 0.45s cubic-bezier(.36,.07,.19,.97) both; }
+  @keyframes screenShake {
+    10%, 90% { transform: translate3d(-4px, 2px, 0); }
+    20%, 80% { transform: translate3d(6px, -3px, 0); }
+    30%, 50%, 70% { transform: translate3d(-8px, 4px, 0); }
+    40%, 60% { transform: translate3d(8px, -4px, 0); }
+  }
+
+  /* ================= FULL-SCREEN MEGA ULTIMATE VFX ================= */
+  #ult-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999;
+    pointer-events: none;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #ult-overlay.active { display: flex; }
+  .ult-blackout {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at center, rgba(15,23,42,0.45), rgba(2,6,23,0.9));
+  }
+  #vfx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ult-flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity 0.12s; }
+  .ult-flash.on { opacity: 0.78; }
+  .cutin-banner {
+    position: relative; z-index: 5;
+    width: 100%;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: linear-gradient(90deg, transparent, rgba(15,23,42,0.92) 15%, rgba(15,23,42,0.92) 85%, transparent);
+    border-top: 3px solid #facc15;
+    border-bottom: 3px solid #facc15;
+    transform: translateX(-120%);
+    animation: cutinSlide 1.35s ease forwards;
+  }
+  @keyframes cutinSlide {
+    0% { transform: translateX(-120%); opacity: 0; }
+    18% { transform: translateX(0); opacity: 1; }
+    80% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(120%); opacity: 0; }
+  }
+  .cutin-sprite { width: 88px; height: 88px; filter: drop-shadow(0 0 18px rgba(250,204,21,0.9)); }
+  .cutin-sprite svg { width: 100%; height: 100%; shape-rendering: crispEdges; }
+  .cutin-text { color: #fff; text-align: left; }
+  .cutin-kicker { font-size: 14px; font-weight: 900; color: #facc15; letter-spacing: 2px; }
+  .cutin-skill { font-size: clamp(22px, 4.5vw, 36px); font-weight: 900; text-shadow: 0 0 16px currentColor; }
+
+  /* ================= PAGE 4: RESULTS ================= */
+  .results-card {
+    max-width: 720px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .winner-banner {
+    font-size: clamp(24px, 4.5vw, 36px);
+    font-weight: 900;
+    background: linear-gradient(135deg, #0284c7, #f59e0b);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .winner-sprite {
+    width: 112px; height: 112px;
+    animation: bounceWin 0.7s infinite alternate ease-in-out;
+  }
+  .winner-sprite svg { width: 100%; height: 100%; shape-rendering: crispEdges; }
+  @keyframes bounceWin { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+
+  .stats-grid {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .stat-card {
+    background: rgba(255,255,255,0.85);
+    border-radius: 16px;
+    padding: 12px;
+    border: 2px solid #e2e8f0;
+    text-align: left;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .stat-card.p1 { border-color: rgba(2,132,199,0.45); }
+  .stat-card.p2 { border-color: rgba(234,88,12,0.45); }
+  .stat-title { font-size: 15px; font-weight: 900; margin-bottom: 4px; }
+
+  .res-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
+  #confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 900; }
+</style>
+</head>
+<body data-device="tablet">
+
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+<div class="bg-orb orb-3"></div>
+<canvas id="confetti-canvas"></canvas>
+
+<!-- Top Floating Controls -->
+<div class="top-bar">
+  <button id="device-badge" class="pill-btn" title="แตะเพื่อสลับโหมดอุปกรณ์">📟 แท็บเล็ต</button>
+  <div class="audio-group">
+    <button id="bgm-toggle" class="pill-btn">🎵 BGM</button>
+    <button id="sfx-toggle" class="pill-btn">🔊 SFX</button>
+  </div>
+</div>
+
+<!-- PAGE 1: DEVICE SELECTION ONLY -->
+<section id="screen-device" class="screen active">
+  <div class="glass-card p1-wrap">
+    <div class="game-logo">
+      <div class="logo-badge">หน้า 1/4 • เลือกโหมดอุปกรณ์</div>
+      <h1 class="game-title">⚔️ ศึกประลองคณิต</h1>
+      <p class="game-sub">Math Battle Arena — เกมแข่งขันคณิตศาสตร์ 2 ผู้เล่น</p>
+    </div>
+
+    <div class="device-grid">
+      <div class="device-card" data-mode="mobile">
+        <div class="device-icon">📱</div>
+        <div class="device-name">มือถือ</div>
+        <div class="device-desc">แนวตั้งแบ่งบน–ล่าง<br>พร้อมปุ่มพลิกฝั่งบน 180°</div>
+      </div>
+      <div class="device-card" data-mode="tablet">
+        <div class="device-icon">📟</div>
+        <div class="device-name">แท็บเล็ต</div>
+        <div class="device-desc">หน้าจอสัมผัส 2 ฝั่ง<br>สนามประลองตรงกลาง</div>
+      </div>
+      <div class="device-card" data-mode="desktop">
+        <div class="device-icon">💻</div>
+        <div class="device-name">คอมพิวเตอร์</div>
+        <div class="device-desc">มุมมองจอกว้าง<br>รองรับคีย์ลัด 1–4 และ 7–0</div>
+      </div>
+    </div>
+
+    <div class="credit-badge">
+      ✨ จัดทำโดย นายธนกร โม้คำ ครู คศ.1 โรงเรียนวัดดิสานุการาม
+    </div>
+  </div>
+</section>
+
+<!-- PAGE 2: SETTINGS & 20 HEROES -->
+<section id="screen-setup" class="screen">
+  <div class="glass-card setup-card">
+    <div class="setup-header">
+      <h2 class="setup-title">⚙️ ตั้งค่าการแข่งขัน & เลือกได้ทั้งหมด 20 ฮีโร่ Pixel Art</h2>
+      <span class="page-tag">หน้า 2/4</span>
+    </div>
+
+    <div class="settings-row">
+      <div class="set-box">
+        <span class="set-label">เครื่องหมายคำนวณ</span>
+        <div class="seg-group" id="op-group">
+          <button class="seg-btn active" data-op="mix">คละ</button>
+          <button class="seg-btn" data-op="+">+</button>
+          <button class="seg-btn" data-op="-">−</button>
+          <button class="seg-btn" data-op="*">×</button>
+          <button class="seg-btn" data-op="/">÷</button>
+        </div>
+      </div>
+      <div class="set-box">
+        <span class="set-label">จำนวนหลัก (ระดับความยาก)</span>
+        <div class="seg-group" id="digit-group">
+          <button class="seg-btn active" data-digit="1">1</button>
+          <button class="seg-btn" data-digit="2">2</button>
+          <button class="seg-btn" data-digit="3">3</button>
+          <button class="seg-btn" data-digit="4">4</button>
+          <button class="seg-btn" data-digit="5">5</button>
+          <button class="seg-btn" data-digit="6">6</button>
+          <button class="seg-btn" data-digit="7">7</button>
+        </div>
+      </div>
+      <div class="set-box">
+        <span class="set-label">เวลาแข่งขัน (วินาที)</span>
+        <div class="seg-group" id="time-group">
+          <button class="seg-btn" data-time="60">60 วิ</button>
+          <button class="seg-btn active" data-time="90">90 วิ</button>
+          <button class="seg-btn" data-time="120">120 วิ</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="picker-bar">
+      <div class="team-tabs">
+        <button id="tab-p1" class="team-tab p1 active">🔵 เลือกให้ P1 สีฟ้า: <span id="p1-pick-name">-</span></button>
+        <button id="tab-p2" class="team-tab p2">🟠 เลือกให้ P2 สีส้ม: <span id="p2-pick-name">-</span></button>
+      </div>
+      <span class="ult-hint">⚡ ตอบถูกครบ 3 ข้อ ใช้ท่าไม้ตายอัตโนมัติ!</span>
+    </div>
+
+    <div id="hero-grid" class="hero-grid"></div>
+
+    <div class="setup-actions">
+      <button id="btn-back-device" class="btn-secondary">◀ กลับหน้าแรก</button>
+      <button id="btn-start-game" class="btn-primary">⚔️ เริ่มประลองเลย!</button>
+    </div>
+  </div>
+</section>
+
+<!-- PAGE 3: CENTERED BATTLE ARENA -->
+<section id="screen-battle" class="screen">
+  <div class="battle-layout">
+    <!-- P1 Panel -->
+    <div class="player-panel p1-panel" id="p1-panel">
+      <div class="panel-top">
+        <span class="p-tag p1-tag">P1 • <span id="p1-score-txt">0</span> แต้ม</span>
+        <div class="mini-tool-row">
+          <button class="mini-btn" id="p1-scratch-toggle">✏️ ทดเลข</button>
+          <button class="mini-btn" id="p1-scratch-clear">🧹 ล้าง</button>
+        </div>
+      </div>
+      <div class="question-box" id="p1-question">1 + 1 = ?</div>
+      <div class="answers-grid" id="p1-answers"></div>
+      <div class="scratch-wrap" id="p1-scratch-wrap">
+        <canvas class="scratch-canvas" id="p1-scratch-canvas"></canvas>
+      </div>
+    </div>
+
+    <!-- Center Stage -->
+    <div class="center-stage" id="center-stage">
+      <div class="stage-stars"></div>
+      <div class="stage-hud">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <button class="mini-btn" id="btn-quit-battle" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.3);">✕ ออก</button>
+          <div class="timer-pill" id="timer-display">01:30</div>
+          <span style="width:42px;"></span>
+        </div>
+        <div class="hp-row">
+          <div class="hp-box">
+            <div class="hp-label"><span>P1</span><span id="p1-hp-txt">100/100</span></div>
+            <div class="hp-track"><div class="hp-fill hp-p1" id="p1-hp-bar"></div></div>
+            <div class="ult-charge" id="p1-ult-txt">⚡ 0/3</div>
+          </div>
+          <div class="hp-box">
+            <div class="hp-label"><span>P2</span><span id="p2-hp-txt">100/100</span></div>
+            <div class="hp-track"><div class="hp-fill hp-p2" id="p2-hp-bar"></div></div>
+            <div class="ult-charge" id="p2-ult-txt" style="text-align:right;">⚡ 0/3</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="arena-fighters">
+        <div class="fighter" id="p1-fighter">
+          <div class="fighter-sprite" id="p1-stage-sprite"></div>
+          <div class="fighter-name" id="p1-stage-name">P1</div>
+          <div class="shield-dot" id="p1-shield-txt"></div>
+        </div>
+        <div class="vs-badge">VS</div>
+        <div class="fighter" id="p2-fighter">
+          <div class="fighter-sprite flip-x" id="p2-stage-sprite"></div>
+          <div class="fighter-name" id="p2-stage-name">P2</div>
+          <div class="shield-dot" id="p2-shield-txt"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- P2 Panel -->
+    <div class="player-panel p2-panel" id="p2-panel">
+      <div class="panel-top">
+        <span class="p-tag p2-tag">P2 • <span id="p2-score-txt">0</span> แต้ม</span>
+        <div class="mini-tool-row">
+          <button class="mini-btn flip-only-mobile" id="p2-flip-btn">🔄 พลิก</button>
+          <button class="mini-btn" id="p2-scratch-toggle">✏️ ทดเลข</button>
+          <button class="mini-btn" id="p2-scratch-clear">🧹 ล้าง</button>
+        </div>
+      </div>
+      <div class="question-box" id="p2-question">1 + 1 = ?</div>
+      <div class="answers-grid" id="p2-answers"></div>
+      <div class="scratch-wrap" id="p2-scratch-wrap">
+        <canvas class="scratch-canvas" id="p2-scratch-canvas"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PAGE 4: RESULTS -->
+<section id="screen-results" class="screen">
+  <div class="glass-card results-card">
+    <span class="page-tag">หน้า 4/4 • สรุปผลการแข่งขัน</span>
+    <h2 class="winner-banner" id="winner-text">🏆 ผู้ชนะ!</h2>
+    <div class="winner-sprite" id="winner-sprite"></div>
+
+    <div class="stats-grid">
+      <div class="stat-card p1">
+        <div class="stat-title" style="color:var(--p1-dark);">🔵 P1: <span id="res-p1-name">-</span></div>
+        <div>คะแนนรวม: <b id="res-p1-score">0</b></div>
+        <div>ตอบถูก / ผิด: <b id="res-p1-cw">0 / 0</b></div>
+        <div>คอมโบสูงสุด: <b id="res-p1-combo">0</b></div>
+        <div>ท่าไม้ตายที่ใช้: <b id="res-p1-ult">0</b> ครั้ง</div>
+        <div>HP คงเหลือ: <b id="res-p1-hp">0</b></div>
+      </div>
+      <div class="stat-card p2">
+        <div class="stat-title" style="color:var(--p2-dark);">🟠 P2: <span id="res-p2-name">-</span></div>
+        <div>คะแนนรวม: <b id="res-p2-score">0</b></div>
+        <div>ตอบถูก / ผิด: <b id="res-p2-cw">0 / 0</b></div>
+        <div>คอมโบสูงสุด: <b id="res-p2-combo">0</b></div>
+        <div>ท่าไม้ตายที่ใช้: <b id="res-p2-ult">0</b> ครั้ง</div>
+        <div>HP คงเหลือ: <b id="res-p2-hp">0</b></div>
+      </div>
+    </div>
+
+    <div class="res-actions">
+      <button id="btn-rematch" class="btn-primary">🔁 เล่นอีกครั้ง</button>
+      <button id="btn-res-setup" class="btn-secondary">⚙️ ตั้งค่า & เปลี่ยนตัว</button>
+      <button id="btn-res-home" class="btn-secondary">🏠 หน้าแรก</button>
+    </div>
+  </div>
+</section>
+
+<!-- FULL-SCREEN MEGA ULTIMATE VFX OVERLAY -->
+<div id="ult-overlay">
+  <div class="ult-blackout"></div>
+  <canvas id="vfx-canvas"></canvas>
+  <div class="ult-flash" id="ult-flash"></div>
+  <div class="cutin-banner" id="cutin-banner">
+    <div class="cutin-sprite" id="cutin-sprite"></div>
+    <div class="cutin-text">
+      <div class="cutin-kicker">⚡ ULTIMATE!</div>
+      <div class="cutin-skill" id="cutin-skill">SKILL NAME</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  /* ================= 20 UNIQUE PIXEL ART CHIBI HEROES (MATCHING ORIGINAL SCREENSHOTS) ================= */
+  const HEROES = [
+    { id:'dragon',   emoji:'🐉', name:'นักรบมังกรทมิฬ',    ult:'ดาบมังกรทมิฬผ่ามิติ',  type:'dmg',         val:26, bg:'#1a0b2e', primary:'#7e22ce', secondary:'#d8b4fe', ultColor:'#9333ea' },
+    { id:'phoenix',  emoji:'🦅', name:'อัศวินฟีนิกซ์สุริยะ', ult:'หอกสุริยะฟีนิกซ์',    type:'dmg',         val:25, bg:'#261105', primary:'#f59e0b', secondary:'#fde047', ultColor:'#ea580c' },
+    { id:'lily',     emoji:'🌿', name:'จอมเวทลิลลี่พฤกษา',  ult:'มหาเวทลิลลี่บริสุทธิ์', type:'heal',        val:24, bg:'#062116', primary:'#10b981', secondary:'#ffffff', ultColor:'#059669' },
+    { id:'paladin',  emoji:'🛡️', name:'พาลาดินทับทิม',      ult:'โล่ทับทิมพิทักษ์',     type:'shield',      val:1,  bg:'#2b090e', primary:'#dc2626', secondary:'#fbbf24', ultColor:'#e11d48' },
+    { id:'star',     emoji:'🌟', name:'มหาปราชญ์ดารา',      ult:'พิพากษาดาราจักร',      type:'dmg',         val:27, bg:'#091326', primary:'#facc15', secondary:'#93c5fd', ultColor:'#2563eb' },
+    { id:'frost',    emoji:'❄️', name:'อัศวินเหมันต์',       ult:'ธารน้ำแข็งนิรันดร์',    type:'dmg',         val:24, bg:'#071f2b', primary:'#38bdf8', secondary:'#e0f2fe', ultColor:'#0284c7' },
+    { id:'ninja',    emoji:'⚡', name:'นินจาอัสนี',          ult:'อัสนีบาตฟาดสวรรค์',    type:'dmg',         val:28, bg:'#161224', primary:'#eab308', secondary:'#312e81', ultColor:'#ca8a04' },
+    { id:'ocean',    emoji:'🌊', name:'ราชินีสมุทร',        ult:'คลื่นยักษ์กลืนปฐพี',   type:'shield_heal', val:12, bg:'#04202e', primary:'#06b6d4', secondary:'#fde047', ultColor:'#0891b2' },
+    { id:'demon',    emoji:'🔥', name:'จอมอสูรเพลิง',       ult:'เพลิงอสูรพิโรธ',       type:'dmg',         val:29, bg:'#260707', primary:'#dc2626', secondary:'#fb923c', ultColor:'#ea580c' },
+    { id:'lunar',    emoji:'🌙', name:'เทพธิดาจันทรา',       ult:'แสงจันทร์นิรันดร์',     type:'shield_heal', val:14, bg:'#161229', primary:'#c084fc', secondary:'#f5f3ff', ultColor:'#7c3aed' },
+    { id:'sakura',   emoji:'🌸', name:'ซามูไรซากุระ',       ult:'เพลงดาบกลีบซากุระ',    type:'dmg',         val:25, bg:'#290b19', primary:'#ec4899', secondary:'#fbcfe8', ultColor:'#db2777' },
+    { id:'emerald',  emoji:'💚', name:'พ่อมดมรกต',          ult:'พายุผลึกมรกต',         type:'dmg',         val:26, bg:'#08240c', primary:'#22c55e', secondary:'#86efac', ultColor:'#16a34a' },
+    { id:'coral',    emoji:'🪸', name:'อัศวินปะการัง',       ult:'ตรีศูลปะการังคลั่ง',   type:'dmg',         val:25, bg:'#240c0f', primary:'#f43f5e', secondary:'#2dd4bf', ultColor:'#e11d48' },
+    { id:'nebula',   emoji:'🌌', name:'นักเวทเนบิวลา',       ult:'หลุมดำเนบิวลา',        type:'dmg',         val:27, bg:'#160726', primary:'#d946ef', secondary:'#f5d0fe', ultColor:'#a21caf' },
+    { id:'golem',    emoji:'🦾', name:'โกเลมทองแดง',        ult:'หมัดเหล็กปฐพี',        type:'shield',      val:1,  bg:'#211204', primary:'#d97706', secondary:'#fbbf24', ultColor:'#b45309' },
+    { id:'archer',   emoji:'🍃', name:'นักธนูสายลม',        ult:'ศรวายุทะลวงฟ้า',       type:'dmg',         val:25, bg:'#102106', primary:'#84cc16', secondary:'#ecfccb', ultColor:'#65a30d' },
+    { id:'rainbow',  emoji:'🌈', name:'เทพบุตรสายรุ้ง',      ult:'ลำแสงปรีซึมสวรรค์',    type:'dmg',         val:28, bg:'#141226', primary:'#38bdf8', secondary:'#f472b6', ultColor:'#0284c7' },
+    { id:'jade',     emoji:'🪭', name:'จอมยุทธ์หยกขาว',     ult:'กระบี่หยกตัดเมฆา',     type:'heal',        val:26, bg:'#06211e', primary:'#14b8a6', secondary:'#ffffff', ultColor:'#0d9488' },
+    { id:'eclipse',  emoji:'🌑', name:'อัศวินสุริยคราส',     ult:'สุริยคราสล้างปฐพี',    type:'dmg',         val:29, bg:'#1c0808', primary:'#b91c1c', secondary:'#facc15', ultColor:'#dc2626' },
+    { id:'crystal',  emoji:'💎', name:'ภูตดาราคริสตัล',     ult:'ฝนดาวตกคริสตัล',       type:'shield_heal', val:15, bg:'#0a2026', primary:'#2dd4bf', secondary:'#f0abfc', ultColor:'#0d9488' },
+  ];
+
+  function renderPixelHeroSVG(h) {
+    const sparkles = `<rect x="2" y="2" width="1" height="1" fill="#fff" opacity="0.55"/><rect x="13" y="1" width="1" height="1" fill="#fff" opacity="0.45"/><rect x="1" y="12" width="1" height="1" fill="#fff" opacity="0.35"/>`;
+    let art = '';
+    switch (h.id) {
+      case 'dragon': // Purple dark dragon warrior with glowing eyes & purple blade
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#9333ea"/><rect x="5" y="2" width="6" height="1" fill="#e9d5ff"/>
+          <rect x="4" y="3" width="8" height="5" fill="#4c1d95"/><rect x="5" y="5" width="2" height="1" fill="#e9d5ff"/><rect x="9" y="5" width="2" height="1" fill="#e9d5ff"/>
+          <rect x="3" y="8" width="10" height="5" fill="#581c87"/><rect x="5" y="9" width="6" height="2" fill="#7e22ce"/>
+          <rect x="2" y="9" width="2" height="4" fill="#3b0764"/><rect x="12" y="9" width="2" height="4" fill="#3b0764"/>
+          <rect x="13" y="3" width="1" height="7" fill="#d8b4fe"/><rect x="12" y="8" width="3" height="1" fill="#c084fc"/>
+          <rect x="4" y="13" width="3" height="2" fill="#2e1065"/><rect x="9" y="13" width="3" height="2" fill="#2e1065"/>`;
+        break;
+      case 'phoenix': // Gold/orange armor, orange crest, turquoise-tipped spear
+        art = `
+          <rect x="5" y="1" width="6" height="2" fill="#ea580c"/><rect x="6" y="2" width="4" height="1" fill="#fde047"/>
+          <rect x="4" y="3" width="8" height="5" fill="#f59e0b"/><rect x="5" y="5" width="2" height="1" fill="#451a03"/><rect x="9" y="5" width="2" height="1" fill="#451a03"/>
+          <rect x="3" y="8" width="10" height="5" fill="#d97706"/><rect x="6" y="9" width="4" height="3" fill="#fde047"/>
+          <rect x="1" y="6" width="2" height="4" fill="#fb923c"/><rect x="13" y="2" width="1" height="11" fill="#fbbf24"/><rect x="12" y="1" width="3" height="2" fill="#2dd4bf"/>
+          <rect x="4" y="13" width="3" height="2" fill="#9a3412"/><rect x="9" y="13" width="3" height="2" fill="#9a3412"/>`;
+        break;
+      case 'lily': // White/green robes, peach face, green leaf/lily staff
+        art = `
+          <rect x="4" y="2" width="8" height="2" fill="#dcfce7"/><rect x="5" y="1" width="6" height="1" fill="#10b981"/>
+          <rect x="4" y="4" width="8" height="4" fill="#ffedd5"/><rect x="5" y="5" width="2" height="1" fill="#14532d"/><rect x="9" y="5" width="2" height="1" fill="#14532d"/>
+          <rect x="5" y="7" width="6" height="1" fill="#fbcfe8"/>
+          <rect x="4" y="8" width="8" height="6" fill="#10b981"/><rect x="5" y="9" width="6" height="4" fill="#ffffff"/><rect x="6" y="10" width="4" height="2" fill="#6ee7b7"/>
+          <rect x="13" y="3" width="1" height="10" fill="#16a34a"/><rect x="11" y="2" width="4" height="2" fill="#bbf7d0"/>
+          <rect x="4" y="14" width="3" height="1" fill="#065f46"/><rect x="9" y="14" width="3" height="1" fill="#065f46"/>`;
+        break;
+      case 'paladin': // Red/gold armor, red crown/plume, red/pink square shield
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#ef4444"/><rect x="5" y="3" width="6" height="1" fill="#fbbf24"/>
+          <rect x="4" y="4" width="8" height="4" fill="#b91c1c"/><rect x="5" y="5" width="2" height="1" fill="#fef08a"/><rect x="9" y="5" width="2" height="1" fill="#fef08a"/>
+          <rect x="3" y="8" width="9" height="5" fill="#dc2626"/><rect x="5" y="9" width="5" height="3" fill="#fbbf24"/>
+          <rect x="11" y="7" width="4" height="5" fill="#e11d48"/><rect x="12" y="8" width="2" height="3" fill="#fda4af"/>
+          <rect x="4" y="13" width="3" height="2" fill="#7f1d1d"/><rect x="8" y="13" width="3" height="2" fill="#7f1d1d"/>`;
+        break;
+      case 'star': // White/gold/blue sage robes, gold star staff
+        art = `
+          <rect x="5" y="1" width="6" height="2" fill="#f8fafc"/><rect x="4" y="3" width="8" height="1" fill="#fde047"/>
+          <rect x="4" y="4" width="8" height="4" fill="#ffedd5"/><rect x="5" y="5" width="1" height="1" fill="#1e3a8a"/><rect x="10" y="5" width="1" height="1" fill="#1e3a8a"/>
+          <rect x="3" y="8" width="10" height="6" fill="#fef3c7"/><rect x="5" y="8" width="6" height="5" fill="#ffffff"/><rect x="6" y="10" width="4" height="2" fill="#38bdf8"/>
+          <rect x="13" y="3" width="1" height="10" fill="#eab308"/><rect x="12" y="2" width="3" height="2" fill="#fef08a"/>
+          <rect x="4" y="14" width="3" height="1" fill="#1d4ed8"/><rect x="9" y="14" width="3" height="1" fill="#1d4ed8"/>`;
+        break;
+      case 'frost': // Light blue/white ice armor, pale skin, ice blade
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#bae6fd"/><rect x="3" y="3" width="10" height="1" fill="#38bdf8"/>
+          <rect x="4" y="4" width="8" height="4" fill="#f0f9ff"/><rect x="5" y="5" width="2" height="1" fill="#0369a1"/><rect x="9" y="5" width="2" height="1" fill="#0369a1"/>
+          <rect x="3" y="8" width="10" height="5" fill="#e0f2fe"/><rect x="5" y="9" width="6" height="3" fill="#7dd3fc"/>
+          <rect x="13" y="2" width="1" height="8" fill="#bae6fd"/><rect x="12" y="7" width="3" height="1" fill="#0284c7"/>
+          <rect x="4" y="13" width="3" height="2" fill="#0369a1"/><rect x="9" y="13" width="3" height="2" fill="#0369a1"/>`;
+        break;
+      case 'ninja': // Dark navy ninja, yellow headband/belt/mask, yellow eyes
+        art = `
+          <rect x="4" y="2" width="8" height="2" fill="#eab308"/><rect x="3" y="4" width="10" height="4" fill="#1e1b4b"/>
+          <rect x="5" y="5" width="2" height="1" fill="#fde047"/><rect x="9" y="5" width="2" height="1" fill="#fde047"/>
+          <rect x="5" y="7" width="6" height="1" fill="#fde68a"/>
+          <rect x="3" y="8" width="10" height="5" fill="#1e1b4b"/><rect x="4" y="10" width="8" height="2" fill="#eab308"/>
+          <rect x="13" y="5" width="2" height="2" fill="#facc15"/><rect x="12" y="6" width="1" height="1" fill="#1e1b4b"/>
+          <rect x="4" y="13" width="3" height="2" fill="#0f172a"/><rect x="9" y="13" width="3" height="2" fill="#0f172a"/>`;
+        break;
+      case 'ocean': // Cyan/blue ocean armor, yellow crown, trident on right
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#facc15"/><rect x="4" y="3" width="8" height="1" fill="#38bdf8"/>
+          <rect x="4" y="4" width="8" height="4" fill="#fef3c7"/><rect x="5" y="5" width="2" height="1" fill="#0c4a6e"/><rect x="9" y="5" width="2" height="1" fill="#0c4a6e"/>
+          <rect x="3" y="8" width="10" height="5" fill="#0ea5e9"/><rect x="5" y="9" width="6" height="3" fill="#7dd3fc"/>
+          <rect x="13" y="3" width="1" height="11" fill="#eab308"/><rect x="11" y="1" width="4" height="2" fill="#38bdf8"/>
+          <rect x="4" y="13" width="3" height="2" fill="#0369a1"/><rect x="9" y="13" width="3" height="2" fill="#0369a1"/>`;
+        break;
+      case 'demon': // Dark red/orange demon, red horns, glowing yellow eyes, flame staff
+        art = `
+          <rect x="3" y="1" width="2" height="3" fill="#ef4444"/><rect x="11" y="1" width="2" height="3" fill="#ef4444"/>
+          <rect x="4" y="3" width="8" height="5" fill="#991b1b"/><rect x="5" y="5" width="2" height="1" fill="#fde047"/><rect x="9" y="5" width="2" height="1" fill="#fde047"/>
+          <rect x="3" y="8" width="10" height="5" fill="#7f1d1d"/><rect x="5" y="9" width="6" height="3" fill="#ea580c"/>
+          <rect x="13" y="2" width="1" height="11" fill="#9a3412"/><rect x="12" y="1" width="3" height="3" fill="#fb923c"/>
+          <rect x="4" y="13" width="3" height="2" fill="#450a0a"/><rect x="9" y="13" width="3" height="2" fill="#450a0a"/>`;
+        break;
+      case 'lunar': // White/lavender robes, crescent staff
+        art = `
+          <rect x="4" y="2" width="8" height="2" fill="#f5f3ff"/><rect x="4" y="4" width="8" height="4" fill="#ffedd5"/>
+          <rect x="5" y="5" width="2" height="1" fill="#4c1d95"/><rect x="9" y="5" width="2" height="1" fill="#4c1d95"/>
+          <rect x="3" y="8" width="10" height="6" fill="#c084fc"/><rect x="5" y="9" width="6" height="4" fill="#f3e8ff"/><rect x="6" y="10" width="4" height="2" fill="#a855f7"/>
+          <rect x="13" y="3" width="1" height="10" fill="#e9d5ff"/><rect x="11" y="1" width="4" height="2" fill="#f472b6"/>
+          <rect x="4" y="14" width="3" height="1" fill="#581c87"/><rect x="9" y="14" width="3" height="1" fill="#581c87"/>`;
+        break;
+      case 'sakura': // Pink/red/white samurai armor, katana blade
+        art = `
+          <rect x="4" y="1" width="8" height="3" fill="#be185d"/><rect x="4" y="4" width="8" height="4" fill="#fff1f2"/>
+          <rect x="5" y="5" width="2" height="1" fill="#831843"/><rect x="9" y="5" width="2" height="1" fill="#831843"/>
+          <rect x="3" y="8" width="10" height="5" fill="#ec4899"/><rect x="5" y="9" width="6" height="3" fill="#fbcfe8"/>
+          <rect x="13" y="2" width="1" height="9" fill="#fdf2f8"/><rect x="11" y="9" width="4" height="1" fill="#facc15"/>
+          <rect x="4" y="13" width="3" height="2" fill="#831843"/><rect x="9" y="13" width="3" height="2" fill="#831843"/>`;
+        break;
+      case 'emerald': // Bright green wizard, green hat, crystal staff
+        art = `
+          <rect x="5" y="0" width="6" height="2" fill="#15803d"/><rect x="2" y="2" width="12" height="2" fill="#22c55e"/>
+          <rect x="4" y="4" width="8" height="4" fill="#dcfce7"/><rect x="5" y="5" width="2" height="1" fill="#14532d"/><rect x="9" y="5" width="2" height="1" fill="#14532d"/>
+          <rect x="3" y="8" width="10" height="6" fill="#16a34a"/><rect x="5" y="9" width="6" height="3" fill="#86efac"/>
+          <rect x="13" y="2" width="1" height="11" fill="#14532d"/><rect x="12" y="1" width="3" height="3" fill="#4ade80"/>
+          <rect x="4" y="14" width="3" height="1" fill="#052e16"/><rect x="9" y="14" width="3" height="1" fill="#052e16"/>`;
+        break;
+      case 'coral': // Coral-red/teal armor, coral crest, teal trident
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#f43f5e"/><rect x="4" y="3" width="8" height="5" fill="#ffe4e6"/>
+          <rect x="5" y="5" width="2" height="1" fill="#881337"/><rect x="9" y="5" width="2" height="1" fill="#881337"/>
+          <rect x="3" y="8" width="10" height="5" fill="#fb7185"/><rect x="5" y="9" width="6" height="3" fill="#2dd4bf"/>
+          <rect x="13" y="3" width="1" height="10" fill="#14b8a6"/><rect x="11" y="2" width="4" height="1" fill="#99f6e4"/>
+          <rect x="4" y="13" width="3" height="2" fill="#9f1239"/><rect x="9" y="13" width="3" height="2" fill="#9f1239"/>`;
+        break;
+      case 'nebula': // Magenta/pink wide-brimmed wizard hat, dark indigo robe, glowing orb
+        art = `
+          <rect x="5" y="0" width="6" height="2" fill="#a21caf"/><rect x="2" y="2" width="12" height="2" fill="#d946ef"/>
+          <rect x="4" y="4" width="8" height="4" fill="#fae8ff"/><rect x="5" y="5" width="2" height="1" fill="#4a044e"/><rect x="9" y="5" width="2" height="1" fill="#4a044e"/>
+          <rect x="3" y="8" width="10" height="6" fill="#701a75"/><rect x="5" y="9" width="6" height="3" fill="#e879f9"/>
+          <rect x="13" y="5" width="2" height="2" fill="#f5d0fe"/>
+          <rect x="4" y="14" width="3" height="1" fill="#3b0764"/><rect x="9" y="14" width="3" height="1" fill="#3b0764"/>`;
+        break;
+      case 'golem': // Bronze/copper blocky golem body, glowing yellow eyes, big fists
+        art = `
+          <rect x="4" y="2" width="8" height="5" fill="#b45309"/><rect x="5" y="4" width="2" height="1" fill="#fef08a"/><rect x="9" y="4" width="2" height="1" fill="#fef08a"/>
+          <rect x="3" y="7" width="10" height="6" fill="#d97706"/><rect x="5" y="8" width="6" height="3" fill="#f59e0b"/>
+          <rect x="1" y="7" width="3" height="4" fill="#92400e"/><rect x="12" y="7" width="3" height="4" fill="#92400e"/>
+          <rect x="1" y="10" width="3" height="2" fill="#fbbf24"/><rect x="12" y="10" width="3" height="2" fill="#fbbf24"/>
+          <rect x="4" y="13" width="3" height="2" fill="#78350f"/><rect x="9" y="13" width="3" height="2" fill="#78350f"/>`;
+        break;
+      case 'archer': // Lime green archer, feather cap, green bow
+        art = `
+          <rect x="4" y="2" width="8" height="2" fill="#65a30d"/><rect x="10" y="0" width="2" height="2" fill="#d9f99d"/>
+          <rect x="4" y="4" width="8" height="4" fill="#fefce8"/><rect x="5" y="5" width="2" height="1" fill="#365314"/><rect x="9" y="5" width="2" height="1" fill="#365314"/>
+          <rect x="3" y="8" width="10" height="5" fill="#84cc16"/><rect x="5" y="9" width="6" height="3" fill="#a3e635"/>
+          <rect x="13" y="3" width="1" height="9" fill="#bef264"/><rect x="12" y="4" width="1" height="1" fill="#fff"/><rect x="12" y="10" width="1" height="1" fill="#fff"/>
+          <rect x="4" y="13" width="3" height="2" fill="#365314"/><rect x="9" y="13" width="3" height="2" fill="#365314"/>`;
+        break;
+      case 'rainbow': // Rainbow striped tunic, pink & cyan floating gauntlets
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#fde047"/><rect x="4" y="3" width="8" height="4" fill="#fff1f2"/>
+          <rect x="5" y="4" width="2" height="1" fill="#1e1b4b"/><rect x="9" y="4" width="2" height="1" fill="#1e1b4b"/>
+          <rect x="4" y="7" width="8" height="1" fill="#f472b6"/><rect x="4" y="8" width="8" height="1" fill="#facc15"/><rect x="4" y="9" width="8" height="1" fill="#4ade80"/><rect x="4" y="10" width="8" height="1" fill="#38bdf8"/><rect x="4" y="11" width="8" height="2" fill="#a855f7"/>
+          <rect x="1" y="5" width="2" height="3" fill="#f472b6"/><rect x="13" y="5" width="2" height="3" fill="#38bdf8"/>
+          <rect x="4" y="13" width="3" height="2" fill="#0284c7"/><rect x="9" y="13" width="3" height="2" fill="#db2777"/>`;
+        break;
+      case 'jade': // White/teal jade warrior robes, teal headband, jade sword
+        art = `
+          <rect x="5" y="1" width="6" height="2" fill="#0d9488"/><rect x="4" y="3" width="8" height="5" fill="#f0fdfa"/>
+          <rect x="5" y="5" width="2" height="1" fill="#134e4a"/><rect x="9" y="5" width="2" height="1" fill="#134e4a"/>
+          <rect x="3" y="8" width="10" height="5" fill="#ffffff"/><rect x="5" y="9" width="6" height="3" fill="#5eead4"/>
+          <rect x="13" y="2" width="1" height="9" fill="#99f6e4"/><rect x="12" y="8" width="3" height="1" fill="#0d9488"/>
+          <rect x="4" y="13" width="3" height="2" fill="#115e59"/><rect x="9" y="13" width="3" height="2" fill="#115e59"/>`;
+        break;
+      case 'eclipse': // Dark red/black/gold eclipse armor, black visor with yellow eyes, crimson blade
+        art = `
+          <rect x="4" y="1" width="8" height="2" fill="#991b1b"/><rect x="4" y="3" width="8" height="5" fill="#0f172a"/>
+          <rect x="5" y="5" width="2" height="1" fill="#facc15"/><rect x="9" y="5" width="2" height="1" fill="#facc15"/>
+          <rect x="3" y="8" width="10" height="5" fill="#1e293b"/><rect x="5" y="9" width="6" height="3" fill="#dc2626"/><rect x="6" y="10" width="4" height="1" fill="#facc15"/>
+          <rect x="13" y="2" width="1" height="10" fill="#facc15"/><rect x="12" y="8" width="3" height="1" fill="#ef4444"/>
+          <rect x="4" y="13" width="3" height="2" fill="#450a0a"/><rect x="9" y="13" width="3" height="2" fill="#450a0a"/>`;
+        break;
+      case 'crystal': // Pastel teal/lavender/pink crystal fairy, cyan eyes, floating crystal
+        art = `
+          <rect x="5" y="1" width="6" height="2" fill="#99f6e4"/><rect x="4" y="3" width="8" height="5" fill="#f0fdfa"/>
+          <rect x="5" y="5" width="2" height="1" fill="#0d9488"/><rect x="9" y="5" width="2" height="1" fill="#0d9488"/>
+          <rect x="3" y="8" width="10" height="5" fill="#c084fc"/><rect x="5" y="8" width="6" height="3" fill="#99f6e4"/>
+          <rect x="13" y="3" width="2" height="2" fill="#5eead4"/><rect x="1" y="4" width="1" height="2" fill="#f0abfc"/>
+          <rect x="4" y="13" width="3" height="2" fill="#2dd4bf"/><rect x="9" y="13" width="3" height="2" fill="#2dd4bf"/>`;
+        break;
+    }
+    return `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">${sparkles}${art}</svg>`;
+  }
+
+  /* ================= STATE ================= */
+  const state = {
+    device: localStorage.getItem('mba_device') || 'tablet',
+    op: 'mix',
+    digits: 1,
+    timeLimit: 90,
+    activeTeamTab: 'p1',
+    p1Hero: 0,
+    p2Hero: 1,
+    bgmOn: true,
+    sfxOn: true,
+    currentScreen: 'device',
+    timer: 90,
+    timerId: null,
+    playing: false,
+    p2Flipped: false,
+    p1: {}, p2: {}
+  };
+
+  function resetPlayerState() {
+    return { hp: 100, maxHp: 100, score: 0, correct: 0, wrong: 0, combo: 0, maxCombo: 0, ultCharge: 0, ultsUsed: 0, shield: 0, ans: 0 };
+  }
+
+  /* ================= AUDIO ENGINE (Web Audio API) ================= */
+  let audioCtx = null;
+  let bgmInterval = null;
+  let bgmStep = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+
+  function playTone(freq, dur, type = 'sine', vol = 0.08, delay = 0) {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(vol, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + dur);
+  }
+
+  function startBGM(scene) {
+    stopBGM();
+    if (!state.bgmOn) return;
+    ensureAudio();
+    const patterns = {
+      device:  [261, 329, 392, 523, 392, 329],
+      setup:   [293, 349, 440, 523, 440, 349],
+      battle:  [220, 261, 329, 261, 196, 246, 293, 329],
+      results: [523, 659, 783, 1046, 783, 659]
+    };
+    const notes = patterns[scene] || patterns.device;
+    const isUrgent = scene === 'battle' && state.timer <= 15 && state.playing;
+    const tempo = scene === 'battle' ? (isUrgent ? 170 : 240) : 420;
+    bgmInterval = setInterval(() => {
+      if (!state.bgmOn) return;
+      const f = notes[bgmStep % notes.length];
+      playTone(f, tempo / 1000 * 0.85, scene === 'battle' ? 'triangle' : 'sine', 0.035);
+      bgmStep++;
+    }, tempo);
+  }
+  function stopBGM() { if (bgmInterval) { clearInterval(bgmInterval); bgmInterval = null; } }
+
+  function sfxCorrect() {
+    if (!state.sfxOn) return; ensureAudio();
+    playTone(523, 0.09, 'triangle', 0.1);
+    playTone(659, 0.12, 'triangle', 0.1, 0.07);
+    playTone(784, 0.16, 'triangle', 0.1, 0.14);
+  }
+  function sfxWrong() {
+    if (!state.sfxOn) return; ensureAudio();
+    playTone(180, 0.16, 'sawtooth', 0.08);
+    playTone(140, 0.22, 'sawtooth', 0.08, 0.1);
+  }
+  function sfxUltimate() {
+    if (!state.sfxOn) return; ensureAudio();
+    playTone(90, 0.55, 'sawtooth', 0.18);
+    playTone(55, 0.65, 'square', 0.14, 0.05);
+    playTone(440, 0.25, 'triangle', 0.12, 0.1);
+    playTone(880, 0.35, 'sine', 0.12, 0.22);
+    playTone(1320, 0.4, 'triangle', 0.1, 0.35);
+  }
+  function sfxWin() {
+    if (!state.sfxOn) return; ensureAudio();
+    [523, 659, 784, 1046].forEach((n, i) => playTone(n, 0.28, 'triangle', 0.11, i * 0.12));
+  }
+
+  /* ================= DEVICE MODE ================= */
+  const DEVICE_LABELS = { mobile: '📱 มือถือ', tablet: '📟 แท็บเล็ต', desktop: '💻 คอมพิวเตอร์' };
+  function applyDevice(mode) {
+    state.device = mode;
+    localStorage.setItem('mba_device', mode);
+    document.body.setAttribute('data-device', mode);
+    document.getElementById('device-badge').textContent = DEVICE_LABELS[mode] || '📟 แท็บเล็ต';
+    document.querySelectorAll('.device-card').forEach(c => {
+      c.classList.toggle('selected', c.dataset.mode === mode);
+    });
+  }
+  applyDevice(state.device);
+
+  document.getElementById('device-badge').addEventListener('click', () => {
+    const order = ['mobile', 'tablet', 'desktop'];
+    const next = order[(order.indexOf(state.device) + 1) % order.length];
+    applyDevice(next);
+  });
+
+  /* ================= SCREEN SWITCHER ================= */
+  function showScreen(name) {
+    state.currentScreen = name;
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(`screen-${name}`).classList.add('active');
+    startBGM(name);
+    if (name === 'battle') {
+      startBattle();
+    }
+  }
+
+  /* ================= AUDIO TOGGLES ================= */
+  document.getElementById('bgm-toggle').addEventListener('click', (e) => {
+    state.bgmOn = !state.bgmOn;
+    e.currentTarget.classList.toggle('off', !state.bgmOn);
+    if (state.bgmOn) startBGM(state.currentScreen); else stopBGM();
+  });
+  document.getElementById('sfx-toggle').addEventListener('click', (e) => {
+    state.sfxOn = !state.sfxOn;
+    e.currentTarget.classList.toggle('off', !state.sfxOn);
+  });
+
+  /* ================= PAGE 1 EVENTS ================= */
+  document.querySelectorAll('.device-card').forEach(card => {
+    card.addEventListener('click', () => {
+      ensureAudio();
+      applyDevice(card.dataset.mode);
+      showScreen('setup');
+    });
+  });
+
+  /* ================= PAGE 2 EVENTS ================= */
+  document.querySelectorAll('#op-group .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#op-group .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.op = btn.dataset.op;
+    });
+  });
+  document.querySelectorAll('#digit-group .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#digit-group .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.digits = parseInt(btn.dataset.digit, 10);
+    });
+  });
+  document.querySelectorAll('#time-group .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#time-group .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.timeLimit = parseInt(btn.dataset.time, 10);
+    });
+  });
+
+  document.getElementById('tab-p1').addEventListener('click', () => {
+    state.activeTeamTab = 'p1';
+    document.getElementById('tab-p1').classList.add('active');
+    document.getElementById('tab-p2').classList.remove('active');
+  });
+  document.getElementById('tab-p2').addEventListener('click', () => {
+    state.activeTeamTab = 'p2';
+    document.getElementById('tab-p2').classList.add('active');
+    document.getElementById('tab-p1').classList.remove('active');
+  });
+
+  function renderHeroGrid() {
+    const grid = document.getElementById('hero-grid');
+    grid.innerHTML = '';
+    HEROES.forEach((h, idx) => {
+      const card = document.createElement('div');
+      const isP1 = state.p1Hero === idx;
+      const isP2 = state.p2Hero === idx;
+      card.className = 'hero-card' + (isP1 && isP2 ? ' pick-both' : isP1 ? ' pick-p1' : isP2 ? ' pick-p2' : '');
+      card.innerHTML = `
+        <div class="hero-badge-row">
+          <span>${isP1 ? '<span class="pick-tag p1">P1</span>' : ''}</span>
+          <span>${isP2 ? '<span class="pick-tag p2">P2</span>' : ''}</span>
+        </div>
+        <div class="hero-sprite-sm" style="background:${h.bg}">${renderPixelHeroSVG(h)}</div>
+        <div class="hero-name">${h.emoji} ${h.name}</div>
+        <div class="hero-ult" style="color:${h.ultColor}">${h.ult}</div>
+      `;
+      card.addEventListener('click', () => {
+        if (state.activeTeamTab === 'p1') state.p1Hero = idx;
+        else state.p2Hero = idx;
+        updatePickNames();
+        renderHeroGrid();
+      });
+      grid.appendChild(card);
+    });
+  }
+  function updatePickNames() {
+    document.getElementById('p1-pick-name').textContent = HEROES[state.p1Hero].name;
+    document.getElementById('p2-pick-name').textContent = HEROES[state.p2Hero].name;
+  }
+  updatePickNames();
+  renderHeroGrid();
+
+  document.getElementById('btn-back-device').addEventListener('click', () => showScreen('device'));
+  document.getElementById('btn-start-game').addEventListener('click', () => { ensureAudio(); showScreen('battle'); });
+
+  /* ================= MATH GENERATOR ================= */
+  function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+  function getRange(digits) {
+    if (digits === 1) return [1, 9];
+    const min = Math.pow(10, digits - 1);
+    const max = Math.pow(10, digits) - 1;
+    return [min, Math.min(max, 9999999)];
+  }
+  function generateQuestion() {
+    const ops = state.op === 'mix' ? ['+', '-', '*', '/'] : [state.op];
+    const op = ops[randInt(0, ops.length - 1)];
+    const [min, max] = getRange(state.digits);
+    let a, b, ans, sym;
+    if (op === '+') {
+      a = randInt(min, max); b = randInt(min, max); ans = a + b; sym = '+';
+    } else if (op === '-') {
+      a = randInt(min, max); b = randInt(min, max); if (b > a) [a, b] = [b, a]; ans = a - b; sym = '−';
+    } else if (op === '*') {
+      const mMax = state.digits <= 2 ? Math.min(max, 12) : Math.min(max, 99);
+      const bMax = state.digits <= 2 ? Math.min(max, 12) : 12;
+      a = randInt(Math.max(1, Math.min(min, mMax)), mMax);
+      b = randInt(2, bMax);
+      ans = a * b; sym = '×';
+    } else {
+      const bMax = state.digits <= 2 ? 12 : 19;
+      b = randInt(2, bMax);
+      const qMax = state.digits === 1 ? 9 : Math.min(Math.floor(max / b), 999);
+      const qMin = Math.max(1, Math.floor(min / b));
+      ans = randInt(Math.min(qMin, qMax), Math.max(qMin, qMax));
+      a = ans * b; sym = '÷';
+    }
+    const choices = new Set([ans]);
+    while (choices.size < 4) {
+      const spread = Math.max(3, Math.floor(Math.abs(ans) * 0.15) + 4);
+      const fake = ans + randInt(-spread, spread);
+      if (fake >= 0 && fake !== ans) choices.add(fake);
+    }
+    return { text: `${a.toLocaleString()} ${sym} ${b.toLocaleString()} = ?`, ans, choices: Array.from(choices).sort(() => Math.random() - 0.5) };
+  }
+
+  /* ================= BATTLE LOGIC ================= */
+  function startBattle() {
+    clearInterval(state.timerId);
+    state.playing = true;
+    state.timer = state.timeLimit;
+    state.p1 = resetPlayerState();
+    state.p2 = resetPlayerState();
+
+    const h1 = HEROES[state.p1Hero];
+    const h2 = HEROES[state.p2Hero];
+    document.getElementById('p1-stage-sprite').innerHTML = renderPixelHeroSVG(h1);
+    document.getElementById('p2-stage-sprite').innerHTML = renderPixelHeroSVG(h2);
+    document.getElementById('p1-stage-name').textContent = h1.name;
+    document.getElementById('p2-stage-name').textContent = h2.name;
+
+    updateHUD();
+    nextQuestion('p1');
+    nextQuestion('p2');
+    clearScratch('p1');
+    clearScratch('p2');
+
+    state.timerId = setInterval(() => {
+      if (!state.playing) return;
+      state.timer--;
+      if (state.timer === 15) startBGM('battle');
+      updateTimerDisplay();
+      if (state.timer <= 0) endBattle();
+    }, 1000);
+    updateTimerDisplay();
+  }
+
+  function updateTimerDisplay() {
+    const m = String(Math.floor(Math.max(0, state.timer) / 60)).padStart(2, '0');
+    const s = String(Math.max(0, state.timer) % 60).padStart(2, '0');
+    const el = document.getElementById('timer-display');
+    el.textContent = `${m}:${s}`;
+    el.classList.toggle('urgent', state.timer <= 15);
+  }
+
+  function updateHUD() {
+    ['p1', 'p2'].forEach(p => {
+      const d = state[p];
+      document.getElementById(`${p}-score-txt`).textContent = d.score;
+      document.getElementById(`${p}-hp-txt`).textContent = `${Math.max(0, d.hp)}/${d.maxHp}`;
+      document.getElementById(`${p}-hp-bar`).style.width = `${Math.max(0, (d.hp / d.maxHp) * 100)}%`;
+      document.getElementById(`${p}-ult-txt`).textContent = `⚡ ${d.ultCharge}/3`;
+      document.getElementById(`${p}-shield-txt`).textContent = d.shield > 0 ? '🛡️ โล่ 50%' : '';
+    });
+  }
+
+  function nextQuestion(p) {
+    const q = generateQuestion();
+    state[p].ans = q.ans;
+    document.getElementById(`${p}-question`).textContent = q.text;
+    const grid = document.getElementById(`${p}-answers`);
+    grid.innerHTML = '';
+    const keys = p === 'p1' ? ['1','2','3','4'] : ['7','8','9','0'];
+    q.choices.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'ans-btn';
+      btn.innerHTML = `<span class="keycap">${keys[idx]}</span>${c.toLocaleString()}`;
+      btn.addEventListener('click', () => handleAnswer(p, c, btn));
+      grid.appendChild(btn);
+    });
+  }
+
+  function spawnDmgPop(target, text, color = '#fef08a') {
+    const stage = document.getElementById('center-stage');
+    const pop = document.createElement('div');
+    pop.className = 'dmg-pop';
+    pop.textContent = text;
+    pop.style.color = color;
+    pop.style.left = target === 'p1' ? '22%' : '68%';
+    pop.style.top = '45%';
+    stage.appendChild(pop);
+    setTimeout(() => pop.remove(), 920);
+  }
+
+  function animateAttack(attacker, defender) {
+    const af = document.getElementById(`${attacker}-fighter`);
+    const df = document.getElementById(`${defender}-fighter`);
+    af.classList.add(attacker === 'p1' ? 'attack-r' : 'attack-l');
+    df.classList.add('hurt');
+    setTimeout(() => {
+      af.classList.remove('attack-r', 'attack-l');
+      df.classList.remove('hurt');
+    }, 220);
+  }
+
+  function handleAnswer(p, val, btn) {
+    if (!state.playing) return;
+    const opp = p === 'p1' ? 'p2' : 'p1';
+    const me = state[p];
+    const enemy = state[opp];
+
+    if (val === me.ans) {
+      btn.classList.add('correct');
+      sfxCorrect();
+      me.correct++;
+      me.combo++;
+      me.maxCombo = Math.max(me.maxCombo, me.combo);
+      me.score += 10 + Math.min(me.combo * 2, 10);
+      me.ultCharge++;
+
+      let dmg = 10;
+      if (enemy.shield > 0) { dmg = Math.ceil(dmg * 0.5); enemy.shield--; }
+      enemy.hp = Math.max(0, enemy.hp - dmg);
+      animateAttack(p, opp);
+      spawnDmgPop(opp, `-${dmg}`);
+
+      if (me.ultCharge >= 3) {
+        me.ultCharge = 0;
+        me.ultsUsed++;
+        triggerMegaUltimate(p, opp);
+      }
+
+      updateHUD();
+      if (enemy.hp <= 0) { setTimeout(endBattle, 450); return; }
+      setTimeout(() => { if (state.playing) nextQuestion(p); }, 180);
+    } else {
+      btn.classList.add('wrong');
+      sfxWrong();
+      me.wrong++;
+      me.combo = 0;
+      me.hp = Math.max(0, me.hp - 4);
+      spawnDmgPop(p, '-4', '#f87171');
+      updateHUD();
+      if (me.hp <= 0) { setTimeout(endBattle, 450); return; }
+    }
+  }
+
+  /* ================= FULL-SCREEN MEGA ULTIMATE VFX ENGINE ================= */
+  function triggerMegaUltimate(attacker, defender) {
+    const hero = HEROES[attacker === 'p1' ? state.p1Hero : state.p2Hero];
+    const me = state[attacker];
+    const enemy = state[defender];
+
+    sfxUltimate();
+    const overlay = document.getElementById('ult-overlay');
+    const flash = document.getElementById('ult-flash');
+    const cutin = document.getElementById('cutin-banner');
+    document.getElementById('cutin-sprite').innerHTML = renderPixelHeroSVG(hero);
+    const skillEl = document.getElementById('cutin-skill');
+    skillEl.textContent = hero.ult;
+    skillEl.style.color = hero.secondary;
+    cutin.style.borderColor = hero.secondary;
+
+    overlay.classList.remove('active');
+    void overlay.offsetWidth;
+    overlay.classList.add('active');
+    document.getElementById('screen-battle').classList.add('shake');
+    flash.classList.add('on');
+    setTimeout(() => flash.classList.remove('on'), 130);
+
+    const canvas = document.getElementById('vfx-canvas');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const ctx = canvas.getContext('2d');
+    const cx = canvas.width / 2;
+    const cy = canvas.height / 2;
+    const particles = Array.from({ length: 160 }, () => ({
+      x: cx, y: cy,
+      vx: (Math.random() - 0.5) * 28,
+      vy: (Math.random() - 0.5) * 28,
+      size: Math.random() * 10 + 3,
+      color: Math.random() > 0.45 ? hero.secondary : hero.primary,
+      life: 1
+    }));
+
+    let frame = 0;
+    function drawVFX() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(frame * 0.04);
+      for (let i = 0; i < 28; i++) {
+        const a = (i / 28) * Math.PI * 2;
+        ctx.strokeStyle = i % 2 === 0 ? hero.secondary : hero.primary;
+        ctx.globalAlpha = Math.max(0, 0.5 - frame / 65);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * 120, Math.sin(a) * 120);
+        ctx.lineTo(Math.cos(a) * Math.max(canvas.width, canvas.height), Math.sin(a) * Math.max(canvas.width, canvas.height));
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      ctx.globalAlpha = Math.max(0, 1 - frame / 45);
+      for (let r = 0; r < 3; r++) {
+        ctx.strokeStyle = r === 1 ? '#ffffff' : hero.secondary;
+        ctx.lineWidth = Math.max(2, 14 - r * 4);
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(10, frame * (14 + r * 6)), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      particles.forEach(pt => {
+        pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.02;
+        if (pt.life > 0) {
+          ctx.globalAlpha = pt.life;
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+        }
+      });
+      ctx.globalAlpha = 1;
+      frame++;
+      if (frame < 55) requestAnimationFrame(drawVFX);
+    }
+    drawVFX();
+
+    setTimeout(() => {
+      if (hero.type === 'dmg') {
+        let dmg = hero.val;
+        if (enemy.shield > 0) { dmg = Math.ceil(dmg * 0.5); enemy.shield--; }
+        enemy.hp = Math.max(0, enemy.hp - dmg);
+        spawnDmgPop(defender, `MEGA CRIT! -${dmg}`, hero.secondary);
+      } else if (hero.type === 'heal') {
+        me.hp = Math.min(me.maxHp, me.hp + hero.val);
+        spawnDmgPop(attacker, `+${hero.val} HP`, '#6ee7b7');
+      } else if (hero.type === 'shield') {
+        me.shield = 2;
+        spawnDmgPop(attacker, `🛡️ โล่ 50%!`, '#fda4af');
+      } else if (hero.type === 'shield_heal') {
+        me.shield = 2;
+        me.hp = Math.min(me.maxHp, me.hp + hero.val);
+        spawnDmgPop(attacker, `🛡️ +${hero.val} HP`, '#7dd3fc');
+      }
+      updateHUD();
+      if (enemy.hp <= 0) endBattle();
+    }, 350);
+
+    setTimeout(() => {
+      overlay.classList.remove('active');
+      document.getElementById('screen-battle').classList.remove('shake');
+    }, 1350);
+  }
+
+  /* ================= END BATTLE & CONFETTI ================= */
+  function endBattle() {
+    if (!state.playing) return;
+    state.playing = false;
+    clearInterval(state.timerId);
+    sfxWin();
+
+    let winner = 'draw';
+    if (state.p1.hp > state.p2.hp) winner = 'p1';
+    else if (state.p2.hp > state.p1.hp) winner = 'p2';
+    else if (state.p1.score > state.p2.score) winner = 'p1';
+    else if (state.p2.score > state.p1.score) winner = 'p2';
+
+    const wText = document.getElementById('winner-text');
+    const wSprite = document.getElementById('winner-sprite');
+    if (winner === 'p1') {
+      wText.textContent = `🏆 P1 (${HEROES[state.p1Hero].name}) ชนะ!`;
+      wSprite.innerHTML = renderPixelHeroSVG(HEROES[state.p1Hero]);
+    } else if (winner === 'p2') {
+      wText.textContent = `🏆 P2 (${HEROES[state.p2Hero].name}) ชนะ!`;
+      wSprite.innerHTML = renderPixelHeroSVG(HEROES[state.p2Hero]);
+    } else {
+      wText.textContent = '🤝 เสมอกันอย่างสูสี!';
+      wSprite.innerHTML = renderPixelHeroSVG(HEROES[state.p1Hero]);
+    }
+
+    ['p1','p2'].forEach(p => {
+      const d = state[p];
+      const h = HEROES[p === 'p1' ? state.p1Hero : state.p2Hero];
+      document.getElementById(`res-${p}-name`).textContent = h.name;
+      document.getElementById(`res-${p}-score`).textContent = d.score;
+      document.getElementById(`res-${p}-cw`).textContent = `${d.correct} / ${d.wrong}`;
+      document.getElementById(`res-${p}-combo`).textContent = d.maxCombo;
+      document.getElementById(`res-${p}-ult`).textContent = d.ultsUsed;
+      document.getElementById(`res-${p}-hp`).textContent = d.hp;
+    });
+
+    showScreen('results');
+    launchConfetti();
+  }
+
+  function launchConfetti() {
+    const c = document.getElementById('confetti-canvas');
+    c.width = window.innerWidth; c.height = window.innerHeight;
+    const ctx = c.getContext('2d');
+    const colors = ['#0ea5e9','#f97316','#facc15','#10b981','#ec4899','#8b5cf6'];
+    const bits = Array.from({ length: 110 }, () => ({
+      x: Math.random() * c.width, y: -20 - Math.random() * 200,
+      w: 8 + Math.random() * 6, h: 6 + Math.random() * 6,
+      vy: 3 + Math.random() * 4, vx: (Math.random() - 0.5) * 3,
+      col: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    let ticks = 0;
+    function loop() {
+      ctx.clearRect(0, 0, c.width, c.height);
+      bits.forEach(b => { b.x += b.vx; b.y += b.vy; ctx.fillStyle = b.col; ctx.fillRect(b.x, b.y, b.w, b.h); });
+      ticks++;
+      if (ticks < 160 && state.currentScreen === 'results') requestAnimationFrame(loop);
+      else ctx.clearRect(0, 0, c.width, c.height);
+    }
+    loop();
+  }
+
+  /* ================= SCRATCHPADS ================= */
+  function setupScratch(player, color) {
+    const canvas = document.getElementById(`${player}-scratch-canvas`);
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0) { canvas.width = rect.width; canvas.height = rect.height; }
+    }
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return { x: pt.clientX - rect.left, y: pt.clientY - rect.top };
+    }
+    function start(e) { drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); }
+    function move(e) {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = getPos(e);
+      ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.lineTo(p.x, p.y); ctx.stroke();
+    }
+    function stop() { drawing = false; }
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', stop);
+    canvas.addEventListener('touchstart', start, { passive: false }); canvas.addEventListener('touchmove', move, { passive: false }); canvas.addEventListener('touchend', stop);
+
+    document.getElementById(`${player}-scratch-toggle`).addEventListener('click', (e) => {
+      const wrap = document.getElementById(`${player}-scratch-wrap`);
+      wrap.classList.toggle('open');
+      e.currentTarget.classList.toggle('active', wrap.classList.contains('open'));
+      if (wrap.classList.contains('open')) resize();
+    });
+    document.getElementById(`${player}-scratch-clear`).addEventListener('click', () => clearScratch(player));
+  }
+  function clearScratch(player) {
+    const canvas = document.getElementById(`${player}-scratch-canvas`);
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+  setupScratch('p1', '#0284c7');
+  setupScratch('p2', '#ea580c');
+
+  /* ================= P2 FLIP & NAVIGATION ================= */
+  document.getElementById('p2-flip-btn').addEventListener('click', (e) => {
+    state.p2Flipped = !state.p2Flipped;
+    document.getElementById('p2-panel').classList.toggle('flipped', state.p2Flipped);
+    e.currentTarget.classList.toggle('active', state.p2Flipped);
+  });
+  document.getElementById('btn-quit-battle').addEventListener('click', () => {
+    state.playing = false; clearInterval(state.timerId); showScreen('setup');
+  });
+  document.getElementById('btn-rematch').addEventListener('click', () => showScreen('battle'));
+  document.getElementById('btn-res-setup').addEventListener('click', () => showScreen('setup'));
+  document.getElementById('btn-res-home').addEventListener('click', () => showScreen('device'));
+
+  /* ================= DESKTOP KEYBOARD CONTROLS ================= */
+  window.addEventListener('keydown', (e) => {
+    if (state.currentScreen !== 'battle' || !state.playing) return;
+    const p1Keys = ['1','2','3','4'];
+    const p2Keys = ['7','8','9','0'];
+    const i1 = p1Keys.indexOf(e.key);
+    const i2 = p2Keys.indexOf(e.key);
+    if (i1 !== -1) {
+      const btn = document.querySelectorAll('#p1-answers .ans-btn')[i1];
+      if (btn) btn.click();
+    } else if (i2 !== -1) {
+      const btn = document.querySelectorAll('#p2-answers .ans-btn')[i2];
+      if (btn) btn.click();
+    }
+  });
+})();
+</script>
+</body>
+</html>
